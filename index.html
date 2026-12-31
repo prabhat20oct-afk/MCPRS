@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101820">
+<title>MCPRS — Minecraft PvP Ranking System</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#0d151c;--panel:#17232d;--panel2:#1d2d38;--line:#30434e;--green:#00e676;--muted:#a8b6bf;--white:#f4f7f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px system-ui,Arial,sans-serif}
+header{padding:22px 18px;background:#14212a;border-bottom:1px solid #176b4b;position:sticky;top:0;z-index:2}
+.brand{font-size:29px;font-weight:900;letter-spacing:2px;color:var(--green)}.sub{font-size:11px;color:var(--muted);letter-spacing:1px}
+main{max-width:900px;margin:auto;padding:16px}.hero,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px;margin-bottom:16px}
+.hero{background:linear-gradient(130deg,#174333,#17232d)}h2,h3{margin:0 0 12px}.muted{color:var(--muted);font-size:13px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button,input,select{font:inherit}button{border:1px solid var(--line);background:var(--panel2);color:var(--white);padding:11px 12px;border-radius:10px;cursor:pointer}
+.mode.active,.primary{background:#075b3a;border-color:var(--green);color:white}
+.tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}.tabs button{white-space:nowrap}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+input,select{width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0f1a22;color:white;margin:5px 0 10px}
+table{width:100%;border-collapse:collapse;min-width:430px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--green)}
+.scroll{overflow:auto}.rank{color:var(--green);font-weight:800}.hidden{display:none}
+.item{padding:10px 0;border-bottom:1px solid var(--line)}.notice{padding:10px;border-radius:9px;background:#332b16;color:#f8d98b;font-size:12px;line-height:1.5}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+@media(min-width:650px){.modes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div class="brand">MCPRS</div><div class="sub">MINECRAFT PVP RANKING SYSTEM</div></header>
+<main>
+<section class="hero"><h2>Ranking Dashboard</h2><p class="muted">Track players, ranks and match records across 9 game modes.</p><div class="notice">Starter build: data is saved only on this device. Multi-phone live sync and secure Admin access need Firebase setup in the next stage.</div></section>
+<section class="panel"><h3>⚔ Game Modes</h3><div class="modes" id="modes"></div></section>
+<section class="panel"><h3>🏆 Leaderboard <span class="muted" id="modeLabel"></span></h3><div class="scroll"><table><thead><tr><th>Player</th><th>Rank</th><th>Points</th><th>W</th><th>L</th></tr></thead><tbody id="leaderboard"></tbody></table></div><p class="muted" id="emptyPlayers">No players added yet.</p></section>
+<section class="panel"><h3>🛠 Local Admin — Prototype</h3><p class="muted">Use this only to test the layout on this device. It is not protected by online authentication yet.</p>
+<label>Player name<input id="playerName" maxlength="24" placeholder="Enter player name"></label>
+<div class="row"><label>Starting rank<select id="playerRank"></select></label><label>Starting points<input id="playerPoints" type="number" value="0" min="0"></label></div>
+<button class="primary" id="addPlayer">Add player</button>
+<hr style="border-color:var(--line);margin:16px 0">
+<h3>Record a match</h3>
+<div class="row"><label>Winner<select id="winner"></select></label><label>Loser<select id="loser"></select></label></div>
+<div class="row"><label>Points gained<input id="gain" type="number" value="10" min="0"></label><label>Points lost<input id="loss" type="number" value="5" min="0"></label></div>
+<button class="primary" id="recordMatch">Save match result</button>
+</section>
+<section class="panel"><h3>📜 Match History</h3><div id="history"><p class="muted">No matches recorded yet.</p></div></section>
+<footer>MCPRS • Minecraft PvP Ranking System</footer>
+</main>
+<script>
+const MODES=["Crystal","Cart","Swords","UHC","Spear-Mace","Mace","Netherite Potion","Diamond Potion","SMP"];
+const RANKS=["LT5","HT5","LT4","HT4","LT3","HT3","LT2","HT2","LT1","HT1"];
+let mode=MODES[0], db=JSON.parse(localStorage.getItem("mcprs_data")||"{}");
+function state(){if(!db[mode])db[mode]={players:[],history:[]};return db[mode]}
+function save(){localStorage.setItem("mcprs_data",JSON.stringify(db));render()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+ document.getElementById("modes").innerHTML=MODES.map(m=>`<button class="mode ${m===mode?'active':''}" data-mode="${esc(m)}">${esc(m)}</button>`).join("");
+ document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;render()});
+ document.getElementById("modeLabel").textContent="— "+mode;
+ const s=state(), sorted=[...s.players].sort((a,b)=>RANKS.indexOf(b.rank)-RANKS.indexOf(a.rank)||b.points-a.points);
+ document.getElementById("leaderboard").innerHTML=sorted.map(p=>`<tr><td>${esc(p.name)}</td><td class="rank">${p.rank}</td><td>${p.points}</td><td>${p.w}</td><td>${p.l}</td></tr>`).join("");
+ document.getElementById("emptyPlayers").classList.toggle("hidden",sorted.length>0);
+ const opts=s.players.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+ document.getElementById("winner").innerHTML=opts;document.getElementById("loser").innerHTML=opts;
+ document.getElementById("history").innerHTML=s.history.length?s.history.slice().reverse().map(h=>`<div class="item"><b>${esc(h.winner)}</b> defeated <b>${esc(h.loser)}</b><div class="muted">${esc(h.date)} · ${esc(mode)}</div></div>`).join(""):'<p class="muted">No matches recorded yet.</p>';
+}
+document.getElementById("playerRank").innerHTML=RANKS.map(r=>`<option>${r}</option>`).join("");
+document.getElementById("addPlayer").onclick=()=>{const name=document.getElementById("playerName").value.trim();if(!name)return alert("Enter a player name.");if(state().players.some(p=>p.name.toLowerCase()===name.toLowerCase()))return alert("Player already exists in this mode.");state().players.push({id:crypto.randomUUID(),name,rank:document.getElementById("playerRank").value,points:Math.max(0,+document.getElementById("playerPoints").value||0),w:0,l:0});document.getElementById("playerName").value="";save()};
+document.getElementById("recordMatch").onclick=()=>{const s=state(),w=s.players.find(p=>p.id===document.getElementById("winner").value),l=s.players.find(p=>p.id===document.getElementById("loser").value);if(!w||!l)return alert("Add at least two players first.");if(w.id===l.id)return alert("Winner and loser must be different players.");const gain=Math.max(0,+document.getElementById("gain").value||0),loss=Math.max(0,+document.getElementById("loss").value||0);w.points+=gain;l.points=Math.max(0,l.points-loss);w.w++;l.l++;s.history.push({winner:w.name,loser:l.name,date:new Date().toLocaleString()});save()};
+render();
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>
